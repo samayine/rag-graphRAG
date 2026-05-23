@@ -13,7 +13,7 @@ import os
 import sys
 import argparse
 from dotenv import load_dotenv
-import google.generativeai as genai
+from google import genai
 
 from data.biomedical_docs import DOCUMENTS, SAMPLE_QUESTIONS
 from standard_rag.pipeline import RAGPipeline
@@ -27,8 +27,7 @@ def init_gemini():
             "❌  GEMINI_API_KEY not found.\n"
             "    Copy .env.example → .env and add your key."
         )
-    genai.configure(api_key=api_key)
-    return genai
+    return genai.Client(api_key=api_key)
 
 
 def main():

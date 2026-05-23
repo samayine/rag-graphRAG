@@ -9,6 +9,7 @@ Implements a basic Retrieval-Augmented Generation pipeline:
 """
 
 import numpy as np
+from google import genai
 from sentence_transformers import SentenceTransformer
 
 
