@@ -1,40 +1,43 @@
 """
-Graph RAG pipeline — extends standard RAG with a knowledge graph.
+Graph RAG pipeline — builds a Knowledge Graph on top of documents indexed in ChromaDB.
 
-The core idea: standard RAG only looks at semantic similarity, so it can
-miss connections that live in different documents. Here we also build a
-graph of biomedical entities and traverse it to pull in related context
-that a pure vector search would have skipped.
-
-Rough flow:
-  - Index: embed docs + extract entities + link them by co-occurrence
-  - Retrieve: vector search first, then expand via graph neighbors
-  - Generate: feed both layers of context to Gemini
+Combines a vector database (ChromaDB) similarity search with concept relationship
+traversal (NetworkX) to enrich context for generation.
 """
 
 import numpy as np
 import networkx as nx
+import chromadb
 from sentence_transformers import SentenceTransformer
 
 
 class GraphRAGPipeline:
-    def __init__(self, gemini_client, entity_types: dict[str, str]):
-        # entity_types maps a term (lowercase) to its category
-        # e.g. {"metformin": "drug", "type 2 diabetes": "disease"}
+    def __init__(self, gemini_client, entity_types: dict[str, str], persist_path: str = None):
         self.embedder = SentenceTransformer("all-MiniLM-L6-v2")
         self.client = gemini_client
         self.entity_types = {k.lower(): v for k, v in entity_types.items()}
 
-        # try cheaper models first, fall back if quota is hit
+        # cheaper models first, fall back on quota errors
         self.models = [
             "models/gemini-2.0-flash-lite",
             "models/gemini-2.0-flash",
             "models/gemini-2.5-flash",
         ]
 
+        # ChromaDB — persists to disk if a path is given, otherwise in-memory
+        if persist_path:
+            self.chroma = chromadb.PersistentClient(path=persist_path)
+        else:
+            self.chroma = chromadb.EphemeralClient()
+
+        self.collection = self.chroma.get_or_create_collection(
+            name="biomedical_docs",
+            metadata={"hnsw:space": "cosine"},
+        )
+
+        # still need the raw text list so the graph layer can extract entities by index
         self.documents: list[str] = []
-        self.vectors: list[np.ndarray] = []
-        self.graph = nx.Graph()  # nodes = entities, edges = co-occurrence
+        self.graph = nx.Graph()
 
         print("GraphRAGPipeline ready ✅")
 
@@ -53,15 +56,26 @@ class GraphRAGPipeline:
 
     def load_documents(self, texts: list[str]) -> None:
         """Embed docs, reset state, and build the graph from scratch."""
-        self.documents, self.vectors = [], []
+        self.documents = []
         self.graph = nx.Graph()
+
+        # reset the collection so re-indexing doesn't accumulate duplicates
+        self.chroma.delete_collection("biomedical_docs")
+        self.collection = self.chroma.get_or_create_collection(
+            name="biomedical_docs",
+            metadata={"hnsw:space": "cosine"},
+        )
 
         print(f"Embedding {len(texts)} documents...")
         embeddings = self.embedder.encode(texts, show_progress_bar=True)
 
         for i, (text, vec) in enumerate(zip(texts, embeddings)):
             self.documents.append(text)
-            self.vectors.append(vec)
+            self.collection.add(
+                ids=[str(i)],
+                embeddings=[vec.tolist()],
+                documents=[text],
+            )
             self._add_to_graph(i, text)
 
         print(f"Stored {len(self.documents)} docs, "
@@ -89,16 +103,17 @@ class GraphRAGPipeline:
 
     # --- retrieval ------------------------------------------------------------
 
-    def _cosine(self, a: np.ndarray, b: np.ndarray) -> float:
-        return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
-
     def _vector_search(self, qvec: np.ndarray, k: int) -> list[tuple[float, str, int]]:
-        scored = [
-            (self._cosine(qvec, v), doc, idx)
-            for idx, (v, doc) in enumerate(zip(self.vectors, self.documents))
-        ]
-        scored.sort(reverse=True)
-        return scored[:k]
+        results = self.collection.query(
+            query_embeddings=[qvec.tolist()],
+            n_results=k,
+            include=["documents", "distances"],
+        )
+        docs = results["documents"][0]
+        # Chroma returns distance (lower = closer); convert to similarity score
+        scores = [1 - d for d in results["distances"][0]]
+        indices = [int(i) for i in results["ids"][0]]
+        return list(zip(scores, docs, indices))
 
     def _graph_expand(self, query_entities: list[str], top_indices: list[int], hops: int = 1) -> list[int]:
         # seed from query entities + everything in the top-k docs
