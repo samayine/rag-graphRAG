@@ -1,12 +1,10 @@
 """
-main.py — Standard RAG on a Biomedical Dataset
-------------------------------------------------
-Loads a small set of biomedical documents, embeds them locally,
-and answers questions using Gemini as the language model.
+main.py — Biomedical RAG (Standard or Graph)
 
 Usage:
-    python main.py
-    python main.py --question "How do statins lower cholesterol?"
+    python main.py                                        # standard RAG
+    python main.py --mode graph                           # graph RAG
+    python main.py --mode graph -q "What treats diabetes?"
 """
 
 import os
@@ -15,8 +13,9 @@ import argparse
 from dotenv import load_dotenv
 from google import genai
 
-from data.biomedical_docs import DOCUMENTS, SAMPLE_QUESTIONS
+from data.biomedical_docs import DOCUMENTS, SAMPLE_QUESTIONS, ENTITY_TYPES
 from standard_rag.pipeline import RAGPipeline
+from graph_rag.pipeline import GraphRAGPipeline
 
 
 def init_gemini():
@@ -30,26 +29,11 @@ def init_gemini():
     return genai.Client(api_key=api_key)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Standard RAG — Biomedical Q&A")
-    parser.add_argument("--question", "-q", type=str, default=None,
-                        help="Ask a custom question")
-    args = parser.parse_args()
-
-    # 1. Connect to Gemini
-    client = init_gemini()
-
-    # 2. Build the RAG pipeline
+def run_standard(client, question):
     rag = RAGPipeline(client)
-
-    # 3. Load the biomedical documents
     rag.load_documents(DOCUMENTS)
 
-    # 4. Pick a question
-    question = args.question or SAMPLE_QUESTIONS[0]
     print(f"\n❓ Question: {question}\n")
-
-    # 5. Ask and display the result
     result = rag.ask(question, k=3)
 
     print("📄 Retrieved chunks:")
@@ -57,6 +41,47 @@ def main():
         print(f"  {i}. [{score}] {doc[:90]}...")
 
     print(f"\n💬 Answer:\n{result['answer']}")
+
+
+def run_graph(client, question):
+    rag = GraphRAGPipeline(client, ENTITY_TYPES)
+    rag.load_documents(DOCUMENTS)
+
+    print(f"\n❓ Question: {question}\n")
+    result = rag.ask(question, k=3, hops=1)
+
+    print("📄 Direct hits:")
+    for i, (doc, score) in enumerate(zip(result["retrieved_docs"], result["scores"]), 1):
+        print(f"  {i}. [{score}] {doc[:90]}...")
+
+    if result["graph_expanded_docs"]:
+        print("\n🔗 Graph-expanded context:")
+        for doc in result["graph_expanded_docs"]:
+            print(f"  - {doc[:90]}...")
+
+    if result["query_entities"]:
+        print(f"\n🧬 Entities in query: {', '.join(result['query_entities'])}")
+    if result["expanded_entities"]:
+        print(f"🔀 Related concepts:  {', '.join(result['expanded_entities'][:8])}")
+
+    print(f"\n💬 Answer:\n{result['answer']}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Biomedical RAG Q&A")
+    parser.add_argument("--mode", "-m", choices=["standard", "graph"], default="standard",
+                        help="Which pipeline to use (default: standard)")
+    parser.add_argument("--question", "-q", type=str, default=None,
+                        help="Ask a custom question")
+    args = parser.parse_args()
+
+    client = init_gemini()
+    question = args.question or SAMPLE_QUESTIONS[0]
+
+    if args.mode == "graph":
+        run_graph(client, question)
+    else:
+        run_standard(client, question)
 
 
 if __name__ == "__main__":

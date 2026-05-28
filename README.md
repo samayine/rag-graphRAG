@@ -1,30 +1,30 @@
-# Standard RAG — Biomedical AI Assistant
-> **iCog Labs Internship Project** · AI Assistant Track
+# RAG vs Graph RAG — Biomedical Q&A
 
-A minimal implementation of a **Retrieval-Augmented Generation (RAG)** pipeline on a small biomedical dataset, using Google Gemini for generation and a local SentenceTransformer model for embeddings.
+A side-by-side implementation of **Standard RAG** and **Graph RAG** on a small biomedical dataset, using Google Gemini for generation and a local SentenceTransformer model for embeddings.
 
 ---
 
 ## How it works
 
+**Standard RAG** — embed, retrieve, generate:
 ```
-Your question
-    │
-    ▼
-Embed with SentenceTransformer (local, no API)
-    │
-    ▼
-Cosine similarity against stored document vectors
-    │
-    ▼
-Retrieve top-3 most relevant chunks
-    │
-    ▼
-Build a prompt: context + question
-    │
-    ▼
-Send to Gemini → get answer
+Query → embed → cosine similarity → top-k chunks → prompt → Gemini
 ```
+
+**Graph RAG** — adds a knowledge graph layer on top:
+```
+Query → embed → cosine similarity → top-k chunks
+                                         │
+                              extract entities from query
+                              + entities in retrieved chunks
+                                         │
+                              BFS over knowledge graph
+                              (find related entities & their docs)
+                                         │
+                         direct context + graph context → prompt → Gemini
+```
+
+The graph step catches connections that span multiple documents — e.g. a question about "drugs for insulin resistance" can pull in a doc about metformin that only mentions "type 2 diabetes", because the graph knows those concepts are linked.
 
 ---
 
@@ -33,10 +33,12 @@ Send to Gemini → get answer
 ```
 rag-graphRAG/
 ├── data/
-│   └── biomedical_docs.py   # 20 biomedical text chunks + sample questions
+│   └── biomedical_docs.py    # 20 biomedical text chunks, sample questions, entity types
 ├── standard_rag/
-│   └── pipeline.py          # RAGPipeline class
-├── main.py                  # entry point
+│   └── pipeline.py           # RAGPipeline
+├── graph_rag/
+│   └── pipeline.py           # GraphRAGPipeline
+├── main.py                   # entry point (--mode standard | graph)
 ├── requirements.txt
 ├── .env.example
 └── README.md
@@ -66,27 +68,34 @@ Get a free Gemini API key at [Google AI Studio](https://aistudio.google.com/).
 ## Run
 
 ```bash
-# Uses the first sample question by default
+# Standard RAG (default)
 python main.py
 
-# Ask your own question
-python main.py --question "What genes are linked to breast cancer?"
+# Graph RAG
+python main.py --mode graph
+
+# Custom question
+python main.py --mode graph -q "What drugs treat diseases caused by insulin resistance?"
 ```
 
-### Sample output
+### Sample output (graph mode)
 
 ```
 ❓ Question: What is the role of metformin in treating diabetes?
 
-📄 Retrieved chunks:
+📄 Direct hits:
   1. [0.7821] Metformin is a first-line drug for treating type 2 diabetes...
   2. [0.6103] Type 2 diabetes mellitus is a metabolic disorder characterized...
   3. [0.4892] Insulin resistance occurs when cells in the liver, muscle...
 
+🔗 Graph-expanded context:
+  - The HbA1c test measures average blood glucose levels...
+
+🧬 Entities in query: metformin, type 2 diabetes
+🔀 Related concepts:  insulin resistance, insulin sensitivity, hba1c
+
 💬 Answer:
-Metformin is the primary first-line medication for treating type 2 diabetes.
-It works by reducing the amount of glucose produced by the liver and by
-improving the body's sensitivity to insulin...
+Metformin is the primary first-line medication for treating type 2 diabetes...
 ```
 
 ---
@@ -100,9 +109,3 @@ improving the body's sensitivity to insulin...
 - **Infectious diseases** — COVID-19, mRNA vaccines, antibiotic resistance
 - **Neurology** — Alzheimer's, Parkinson's, blood-brain barrier
 - **Genetics** — CRISPR-Cas9, epigenetics
-
----
-
-## Next step
-
-Graph RAG — building a knowledge graph on top of the same dataset to handle multi-hop questions that span multiple documents.

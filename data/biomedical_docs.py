@@ -95,3 +95,48 @@ SAMPLE_QUESTIONS = [
     "How does Parkinson's disease affect dopamine?",
     "What is insulin resistance?",
 ]
+
+# Known biomedical entities in the dataset, used by GraphRAGPipeline to
+# build the knowledge graph. Maps term → category.
+ENTITY_TYPES = {
+    # diseases
+    "type 2 diabetes": "disease",
+    "diabetes mellitus": "disease",
+    "insulin resistance": "disease",
+    "breast cancer": "disease",
+    "ovarian cancer": "disease",
+    "atherosclerosis": "disease",
+    "hypertension": "disease",
+    "heart failure": "disease",
+    "covid-19": "disease",
+    "alzheimer's disease": "disease",
+    "parkinson's disease": "disease",
+    "antibiotic resistance": "disease",
+    # drugs / treatments
+    "metformin": "drug",
+    "atorvastatin": "drug",
+    "pembrolizumab": "drug",
+    "chemotherapy": "treatment",
+    "immunotherapy": "treatment",
+    "ace inhibitors": "treatment",
+    "statins": "drug",
+    "mrna vaccines": "treatment",
+    # genes / proteins
+    "brca1": "gene",
+    "brca2": "gene",
+    "tp53": "gene",
+    "p53": "protein",
+    "insulin": "protein",
+    "dopamine": "neurotransmitter",
+    # biology
+    "insulin sensitivity": "process",
+    "apoptosis": "process",
+    "dna methylation": "process",
+    "histone modification": "process",
+    "crispr-cas9": "technology",
+    "sars-cov-2": "pathogen",
+    "hmg-coa reductase": "enzyme",
+    "blood-brain barrier": "structure",
+    "ldl cholesterol": "biomarker",
+    "hba1c": "biomarker",
+}
