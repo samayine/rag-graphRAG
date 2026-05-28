@@ -1,6 +1,6 @@
 # RAG vs Graph RAG — Biomedical Q&A
 
-A side-by-side implementation of **Standard RAG** and **Graph RAG** on a small biomedical dataset, using Google Gemini for generation and a local SentenceTransformer model for embeddings.
+A side-by-side implementation of **Standard RAG** and **Graph RAG** on a small biomedical dataset, using Google Gemini for generation, a local SentenceTransformer model for embeddings, and ChromaDB as the vector store.
 
 ---
 
@@ -8,12 +8,12 @@ A side-by-side implementation of **Standard RAG** and **Graph RAG** on a small b
 
 **Standard RAG** — embed, retrieve, generate:
 ```
-Query → embed → cosine similarity → top-k chunks → prompt → Gemini
+Query → embed → ChromaDB similarity search → top-k chunks → prompt → Gemini
 ```
 
 **Graph RAG** — adds a knowledge graph layer on top:
 ```
-Query → embed → cosine similarity → top-k chunks
+Query → embed → ChromaDB similarity search → top-k chunks
                                          │
                               extract entities from query
                               + entities in retrieved chunks
