@@ -1,6 +1,6 @@
 # RAG vs Graph RAG — Biomedical Q&A
 
-A side-by-side implementation of **Standard RAG** and **Graph RAG** on a small biomedical dataset, using Google Gemini for generation, a local SentenceTransformer model for embeddings, and ChromaDB as the vector store.
+A side-by-side implementation of **Standard RAG** and **Graph RAG** on a dynamically parsed biomedical PDF document, using Google Gemini for generation, a local SentenceTransformer model for embeddings, and ChromaDB as the vector store.
 
 ---
 
@@ -33,7 +33,9 @@ The graph step catches connections that span multiple documents — e.g. a quest
 ```
 rag-graphRAG/
 ├── data/
-│   └── biomedical_docs.py    # 20 biomedical text chunks, sample questions, entity types
+│   ├── longevity.pdf         # Scientific paper on aging and longevity
+│   ├── pdf_parser.py         # Dynamic PDF ingestion and overlapping text chunking using PyMuPDF
+│   └── biomedical_docs.py    # Hardcoded fallback text chunks, sample questions, entity types
 ├── standard_rag/
 │   └── pipeline.py           # RAGPipeline
 ├── graph_rag/
@@ -100,12 +102,10 @@ Metformin is the primary first-line medication for treating type 2 diabetes...
 
 ---
 
-## Dataset
+## Dataset & Document Parsing
 
-20 short biomedical documents covering:
-- **Diabetes** — insulin resistance, metformin, HbA1c
-- **Cancer** — BRCA1/2, TP53, immunotherapy, chemotherapy
-- **Cardiovascular** — atherosclerosis, statins, hypertension, ACE inhibitors
-- **Infectious diseases** — COVID-19, mRNA vaccines, antibiotic resistance
-- **Neurology** — Alzheimer's, Parkinson's, blood-brain barrier
-- **Genetics** — CRISPR-Cas9, epigenetics
+Instead of using hardcoded text chunks the projectsupports **Dynamic PDF Ingestion**.
+
+- **PDF Parsing**: Uses `PyMuPDF` (`fitz`) to extract raw text from PDF documents.
+- **Overlapping Text Chunking**: Implements a sliding window text chunker that splits large documents into manageable sizes (e.g., 200 words) with overlapping margins to preserve context across sentence boundaries.
+- **Current Document**: `longevity.pdf` — A scientific paper discussing the "triage theory" of aging, longevity vitamins, and the impact of nutrient deficiency on accelerated aging.
