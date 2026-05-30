@@ -36,6 +36,10 @@ DOCUMENTS = [
     "effects include nausea, hair loss, and immunosuppression due to damage to healthy "
     "fast-dividing cells.",
 
+"Breast cancer caused by BRCA1 mutations is commonly treated with "
+"chemotherapy, targeted therapy, and increasingly immunotherapy. "
+"PARP inhibitors are specifically effective against BRCA1-deficient tumors.",
+
     # Cardiovascular
     "Atherosclerosis is the buildup of plaques made of fat, cholesterol, and calcium inside "
     "artery walls. It is a major cause of heart attack and stroke.",
@@ -139,4 +143,14 @@ ENTITY_TYPES = {
     "blood-brain barrier": "structure",
     "ldl cholesterol": "biomarker",
     "hba1c": "biomarker",
+    "angiotensin ii": "protein",
+    "ace2 receptor": "protein",
+    "spike protein": "protein",
+    "amyloid-beta": "protein",
+    "tau": "protein",
+    "pd-1": "protein",
+    "t-cell": "cell",
+    "substantia nigra": "structure",
+    "epigenetics": "process",
+    "mrna": "molecule",
 }

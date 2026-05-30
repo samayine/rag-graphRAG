@@ -16,6 +16,7 @@ from google import genai
 from data.biomedical_docs import DOCUMENTS, SAMPLE_QUESTIONS, ENTITY_TYPES
 from standard_rag.pipeline import RAGPipeline
 from graph_rag.pipeline import GraphRAGPipeline
+from data.pdf_parser import load_and_chunk_pdf
 
 
 def init_gemini():
@@ -31,13 +32,16 @@ def init_gemini():
 
 def run_standard(client, question):
     rag = RAGPipeline(client)
-    rag.load_documents(DOCUMENTS)
+    pdf_chunks = load_and_chunk_pdf("data/longevity.pdf")
+    rag.load_documents(pdf_chunks)
 
     print(f"\n❓ Question: {question}\n")
     result = rag.ask(question, k=3)
 
     print("📄 Retrieved chunks:")
-    for i, (doc, score) in enumerate(zip(result["retrieved_docs"], result["scores"]), 1):
+    for i, (doc, score) in enumerate(
+        zip(result["retrieved_docs"], result["scores"]), 1
+    ):
         print(f"  {i}. [{score}] {doc[:90]}...")
 
     print(f"\n💬 Answer:\n{result['answer']}")
@@ -45,13 +49,17 @@ def run_standard(client, question):
 
 def run_graph(client, question):
     rag = GraphRAGPipeline(client, ENTITY_TYPES)
-    rag.load_documents(DOCUMENTS)
+
+    pdf_chunks = load_and_chunk_pdf("data/longevity.pdf")
+    rag.load_documents(pdf_chunks)
 
     print(f"\n❓ Question: {question}\n")
     result = rag.ask(question, k=3, hops=1)
 
     print("📄 Direct hits:")
-    for i, (doc, score) in enumerate(zip(result["retrieved_docs"], result["scores"]), 1):
+    for i, (doc, score) in enumerate(
+        zip(result["retrieved_docs"], result["scores"]), 1
+    ):
         print(f"  {i}. [{score}] {doc[:90]}...")
 
     if result["graph_expanded_docs"]:
@@ -69,10 +77,16 @@ def run_graph(client, question):
 
 def main():
     parser = argparse.ArgumentParser(description="Biomedical RAG Q&A")
-    parser.add_argument("--mode", "-m", choices=["standard", "graph"], default="standard",
-                        help="Which pipeline to use (default: standard)")
-    parser.add_argument("--question", "-q", type=str, default=None,
-                        help="Ask a custom question")
+    parser.add_argument(
+        "--mode",
+        "-m",
+        choices=["standard", "graph"],
+        default="standard",
+        help="Which pipeline to use (default: standard)",
+    )
+    parser.add_argument(
+        "--question", "-q", type=str, default=None, help="Ask a custom question"
+    )
     args = parser.parse_args()
 
     client = init_gemini()
